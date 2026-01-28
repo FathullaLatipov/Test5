@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <title>Тест Python и Telegram Bot</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background: #f2f2f2;
+            padding: 20px;
+            margin: 0;
+        }
+        .container {
+            max-width: 900px;
+            margin: 0 auto;
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        .question {
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #eee;
+        }
+        label {
+            display: block;
+            margin: 8px 0 8px 28px;
+            cursor: pointer;
+        }
+        input[type="text"] {
+            padding: 10px;
+            width: 100%;
+            margin: 8px 0;
+            box-sizing: border-box;
+            border: 1px solid #ccc;
+            border-radius: 4px;
+        }
+        button {
+            padding: 12px 30px;
+            font-size: 16px;
+            background: #4CAF50;
+            color: white;
+            border: none;
+            border-radius: 5px;
+            cursor: pointer;
+            margin-top: 15px;
+        }
+        button:hover {
+            background: #45a049;
+        }
+        .hidden {
+            display: none;
+        }
+        h2 {
+            margin-top: 0;
+            color: #333;
+        }
+    </style>
+</head>
+<body>
+
+<div class="container" id="studentForm">
+    <h2>Введите данные ученика</h2>
+    <input id="firstName" placeholder="Имя" required><br>
+    <input id="lastName" placeholder="Фамилия" required><br>
+    <input id="className" placeholder="Класс (например: 5Б)" required><br>
+    <button onclick="startTest()">Начать тест</button>
+</div>
+
+<div class="container hidden" id="test">
+    <h2>Тест: Python и Telegram Bot</h2>
+    <form id="quiz"></form>
+    <button onclick="finishTest()">Завершить тест и отправить результат</button>
+</div>
+
+<script>
+const questions = [
+    { q: "Какой язык мы изучали?",          a: ["Java", "Python", "C++"],                  c: "Python" },
+    { q: "Символ комментария в Python?",     a: ["//", "#", "<!-- -->"],                   c: "#" },
+    { q: "Функция вывода в Python?",         a: ["echo", "print", "log"],                  c: "print" },
+    { q: "Для чего нужен BotFather?",        a: ["Чат", "Создание ботов", "Удаление"],     c: "Создание ботов" },
+    { q: "Что выдаёт BotFather?",            a: ["ID", "Token", "Login"],                  c: "Token" },
+    { q: "Библиотека для работы с Telegram?",a: ["telebot", "requests", "flask"],          c: "telebot" },
+    { q: "Как создать экземпляр бота?",      a: ["TeleBot(token)", "Bot()", "telegram()"], c: "TeleBot(token)" },
+    { q: "@bot.message_handler — это?",      a: ["Ошибка", "Обработчик", "Цикл"],          c: "Обработчик" },
+    { q: "Что делает reply_to_message_id?",  a: ["Ответ в reply", "Удаление", "Блок"],     c: "Ответ в reply" },
+    { q: "Для чего метод send_message?",     a: ["Отправка сообщения", "Получение", "Создание"], c: "Отправка сообщения" },
+    { q: "Тип данных для текста в Python?",  a: ["int", "str", "bool"],                    c: "str" },
+    { q: "Какой цикл есть в Python?",        a: ["repeat", "for", "loop"],                 c: "for" },
+    { q: "Откуда берётся chat id?",          a: ["message.chat.id", "chat.id", "bot.id"],  c: "message.chat.id" },
+    { q: "Polling — это?",                   a: ["Опрос сервера", "Удаление", "Ошибка"],   c: "Опрос сервера" },
+    { q: "Как запустить бота в telebot?",    a: ["bot.run()", "bot.infinity_polling()", "start()"], c: "bot.infinity_polling()" },
+    { q: "Decorator в Python начинается с?", a: ["#", "@", "$"],                           c: "@" },
+    { q: "Может ли бот отправлять сообщения?", a: ["Да", "Нет", "Иногда"],                c: "Да" },
+    { q: "Python — это?",                    a: ["Язык программирования", "Фреймворк", "База данных"], c: "Язык программирования" },
+    { q: "Token — это по сути?",             a: ["Пароль", "Ключ доступа", "ID"],          c: "Ключ доступа" },
+    { q: "Telegram-бот — это?",              a: ["Мобильное приложение", "Программа", "Игра"], c: "Программа" }
+];
+
+let answers = {};
+let firstNameEl, lastNameEl, classNameEl;
+
+// Замените на свои значения!
+const BOT_TOKEN = '8231906053:AAGF5joc4Km6KJNrkyMg5bCDCb1d8Iydais';  // ← ваш токен
+const CHAT_ID    = '575148251';                     // ← @канал или -1001234567890 или ваш личный chat_id
+
+function startTest() {
+    firstNameEl = document.getElementById("firstName");
+    lastNameEl  = document.getElementById("lastName");
+    classNameEl = document.getElementById("className");
+
+    if (!firstNameEl.value.trim() || !lastNameEl.value.trim() || !classNameEl.value.trim()) {
+        alert("Пожалуйста, заполните все поля!");
+        return;
+    }
+
+    document.getElementById("studentForm").classList.add("hidden");
+    document.getElementById("test").classList.remove("hidden");
+
+    const quiz = document.getElementById("quiz");
+    quiz.innerHTML = "";
+
+    questions.forEach((item, i) => {
+        let html = `<div class="question">
+            <b>${i + 1}. ${item.q}</b>`;
+
+        item.a.forEach(ans => {
+            html += `
+            <label>
+                <input type="radio" name="q${i}" value="${ans}" 
+                       onchange="saveAnswer(${i}, '${ans.replace(/'/g, "\\'")}')">
+                ${ans}
+            </label>`;
+        });
+
+        html += `</div>`;
+        quiz.innerHTML += html;
+    });
+}
+
+function saveAnswer(index, value) {
+    answers[index] = value;
+}
+
+function finishTest() {
+    const { jsPDF } = window.jspdf;
+    const pdf = new jsPDF();
+
+    let y = 15;
+    let score = 0;
+
+    // Заголовок PDF
+    pdf.setFontSize(16);
+    pdf.text("Результаты теста: Python и Telegram Bot", 10, y);
+    y += 12;
+
+    pdf.setFontSize(12);
+    pdf.text(`Имя:     ${firstNameEl.value}`, 10, y); y += 8;
+    pdf.text(`Фамилия: ${lastNameEl.value}`,  10, y); y += 8;
+    pdf.text(`Класс:   ${classNameEl.value}`, 10, y); y += 12;
+
+    questions.forEach((q, i) => {
+        if (y > 270) { pdf.addPage(); y = 15; }
+
+        const userAnswer = answers[i] || "Нет ответа";
+        if (userAnswer === q.c) score++;
+
+        pdf.setFontSize(11);
+        pdf.text(`${i + 1}. ${q.q}`, 10, y);
+        y += 7;
+
+        pdf.setFontSize(10);
+        pdf.text(`Ответ ученика: ${userAnswer}`, 15, y);
+        y += 6;
+        pdf.text(`Правильный: ${q.c}`, 15, y);
+        y += 10;
+    });
+
+    pdf.setFontSize(13);
+    pdf.text(`Итог: ${score} из ${questions.length}`, 10, y + 10);
+
+    const filename = `${lastNameEl.value.trim()}_${firstNameEl.value.trim()}_test.pdf`;
+    pdf.save(filename);
+
+    // Отправка результата в Telegram
+    const student = `${firstNameEl.value} ${lastNameEl.value} ${classNameEl.value}`;
+    const message = `🎓 Тест сдан!\n\nСтудент: ${student}\nРезультат: ${score} / ${questions.length}`;
+
+    fetch(`https://api.telegram.org/bot${BOT_TOKEN}/sendMessage`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+            chat_id: CHAT_ID,
+            text: message,
+            parse_mode: 'HTML'
+        })
+    })
+    .then(response => response.json())
+    .then(data => {
+        if (data.ok) {
+            alert("Тест завершён! Результат отправлен в Telegram.");
+        } else {
+            alert("Тест сохранён в PDF, но отправка в Telegram не удалась.\nОшибка: " + (data.description || "неизвестная"));
+        }
+    })
+    .catch(err => {
+        alert("Тест сохранён в PDF, но возникла ошибка при отправке в Telegram.\n" + err);
+        console.error(err);
+    });
+}
+</script>
+
+</body>
+</html>
